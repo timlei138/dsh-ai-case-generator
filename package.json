@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "用例生成模式 preset：人格写在 persona prefix 中，把需求材料转化为测试用例 Excel / 功能点思维导图，并支持二次转换为 AI 自动化可执行用例",
+  "description": "用例生成模式 preset：把需求材料转化为测试用例 Excel，并支持转换为 AI 自动化可执行用例",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
