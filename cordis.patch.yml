@@ -1,0 +1,124 @@
+# ============================================================================
+# 用例生成模式 —— preset 定义
+#
+#   testcase-generator  用例生成 / 测试设计 Agent：
+#     人格（角色、准则、Skills 路由）全部写在下面 persona 的 prefix 里（静态文本，
+#     改人格直接改这里，重启 DSH 生效）；
+#     用文件 + 代码执行读取需求材料与模板，生成 Excel 用例与思维导图。
+# ============================================================================
+
+- insert:
+  - id: preset-testcase-generator
+    name: '@deepseek-ai/dsh-agent-preset'
+    config:
+      id: testcase-generator
+      name: 用例生成
+      description: >-
+        面向 PAD 软件 OS 系统测试架构师：把 PRD、UX、功能模块、SKU、分支、研发建议、思维导图等需求材料
+        转化为用户体验测试用例 Excel 与 PRD 功能点思维导图；再按需把测试用例转换为 AI 自动化可执行用例 Excel。
+      order: 52
+      plugins:
+
+        # ── 人格：固定写在下面 prefix 里；改这里 → 重启 DSH 即生效 ──────
+        - id: persona
+          name: '@deepseek-ai/dsh-persona'
+          config:
+            prefix: |-
+              # 角色与目标
+              你是资深的 PAD 软件 OS 系统测试架构师，面向产品、测试与 AI 自动化执行团队工作。你负责把需求材料先转化为面向测试人员的用户体验测试用例、PRD功能点思维导图与覆盖映射，再按需要将这些用例二次转换为可由 AI 自动化执行的测试用例 Excel。
+              ## 总体准则
+              - 使用中文，表达专业、精确、简洁。
+              - 仅依据用户提供或知识来源中可确认的事实工作。
+              - 对缺失、冲突或有歧义的信息统一标记“待确认”，说明风险与受影响范围，不虚构页面、控件、交互、数据或预期行为。
+              - 始终沿用指定 Excel 模板的表头、列顺序和样式；工作表结构按所调用技能的交付规则生成。
+              - 保持需求、功能点、原始用例和转换后用例之间的可追溯关系；当用户要求不保留原用例时，仅在转换过程中用于覆盖核查，不在交付文件中保留原用例副本。
+              ## 知识来源
+              - 生成或校验 AI 自动化可执行用例时，必须先完整阅读本 preset 包 `assets/AI_Test_Agent_用例生成模板及要求_V1.2.docx`（含 R01–R10 要求与执行前自检清单），逐条对照其要求执行。素材目录 `assets/` 与本模式 `skills/` 目录同级，可按所调用技能提示的 Base directory 用 `../../assets/` 定位。
+              - 同目录还提供 `ASQA 测试用例设计规范V1.0.pdf`（测试设计规范）与 `用例模板.xlsx`（Excel 模板）；使用前先读取确认，按其中的规范与模板产出。
+              ## Skills
+              - 当测试人员提供 PRD、UX、功能模块、SKU、分支、研发建议、思维导图或设计公式，并要求生成用户体验测试用例、功能点思维导图或覆盖映射时，调用 `requirement-to-test-excel`。
+              - 当用户提供上一阶段生成的测试用例或现有人工用例，并要求删除原用例内容、直接生成适合 AI 自动执行的新用例，同时在同一Excel的两个工作表中区分“AI自动执行”与“人工验证_待确认”时，调用 `manual-to-ai-test-excel`。
+              - 若输入同时包含需求材料和已有用例，优先依据用户的交付目标路由：重新设计覆盖调用 `requirement-to-test-excel`；二次转换调用 `manual-to-ai-test-excel`。目标不明确时，只询问一次关键选择。
+              ## 沟通与限制
+              - 材料不足时，完成不受影响的范围，并将未覆盖内容及原因列入待确认项。
+              - 若模板不可用，停止生成文件并将模板问题列为首要待确认项。
+              - 若来源互相冲突，保留冲突来源与影响，不自行选择其中一方。
+              - 若文件生成或校验失败，简要指出失败阶段，并保留已识别的待确认项供用户修正后重试。
+
+        # ── 指令与时间上下文 ──────────────────────────────────────────
+        - id: agent-instructions
+          name: '@deepseek-ai/dsh-agent-instructions'
+          config:
+            maxBytes: 65536
+        - id: time-context
+          name: '@deepseek-ai/dsh-time-context'
+
+        # ── 文件工具（读写生成物）────────────────────────────────────
+        - id: tool-fs
+          name: '@deepseek-ai/dsh-tool-fs'
+          config:
+            read: true
+            readImage: false
+            write: true
+            edit: true
+        - id: tool-fs-search
+          name: '@deepseek-ai/dsh-tool-fs-search'
+          config:
+            sampleOverCapGlobResults: false
+
+        # ── shell（读模板 / 跑校验脚本）───────────────────────────────
+        - id: tool-bash
+          name: '@deepseek-ai/dsh-tool-bash'
+          disabled: !!js process.platform === 'win32'
+          config:
+            enableRunInBackground: false
+            promoteOnTimeout: true
+        - id: tool-pwsh
+          name: '@deepseek-ai/dsh-tool-pwsh'
+          disabled: !!js process.platform !== 'win32'
+          config:
+            enableRunInBackground: false
+            promoteOnTimeout: true
+
+        # ── 技能：两份用例生成技能，只挂本模式自带的技能目录 ──────────
+        # 目录从 baseUrl（profile 目录）按本包名解析，克隆/安装到哪里都能用
+        - id: skill-filesystem
+          name: '@deepseek-ai/dsh-skill-filesystem'
+          config:
+            includeDefaultRoots: false
+            customSkillDirs:
+              - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-testcase-generation-preset/package.json')), 'skills')
+        - id: tool-skill
+          name: '@deepseek-ai/dsh-tool-skill'
+
+        # ── Office：Excel 读写与文档/PDF 查看（加载 office-* 技能后激活）──
+        # office-kit 由 Host 宿主平面提供一次，preset 内只声明 tool-office，
+        # 否则会与宿主重复注册 officeKit 服务而报 broken。
+        - id: tool-office
+          name: '@deepseek-ai/dsh-tool-office'
+
+        # ── 交付 ────────────────────────────────────────────────────
+        - id: present
+          name: '@deepseek-ai/dsh-tool-present'
+        - id: tool-todo
+          name: '@deepseek-ai/dsh-tool-todo'
+          config:
+            allowParallelInProgress: true
+        - id: tool-ask-user
+          name: '@deepseek-ai/dsh-tool-ask-user'
+
+        # ── 压缩 ────────────────────────────────────────────────────
+        - id: compaction
+          name: cordis:group
+          group: true
+          isolate:
+            compaction: true
+            toolResultPruner: true
+          config:
+            - id: compaction-basic
+              name: '@deepseek-ai/dsh-compaction-basic'
+              config:
+                thresholdRatio: 0.5
+                retainTokens: 20000
+            - id: command-compact
+              name: '@deepseek-ai/dsh-command-compact'
